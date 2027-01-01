@@ -9,7 +9,7 @@ ynh_backup "$install_dir"
 ynh_backup "$geheim"
 ynh_backup "/etc/cron.d/$app"
 ynh_backup "/etc/php/$php_version/fpm/pool.d/$app.conf"
-if [ -n "${domain:-}" ]; then ynh_backup "/etc/nginx/conf.d/$domain.d/$app.conf"; fi
+ynh_backup "/etc/nginx/conf.d/$domain.d/$app.conf"
 
 # YunoHost kopiert erst nach diesem Skript. Eine Datenbank in Benutzung wäre dabei womöglich halb geschrieben,
 # deshalb kommt ein in sich stimmiger Abzug in die Sicherung.

@@ -17,10 +17,8 @@ fi
 
 ynh_restore "/etc/php/$php_version/fpm/pool.d/$app.conf"
 ynh_systemctl --service="php$php_version-fpm" --action=reload
-if [ -n "${domain:-}" ]; then
-    ynh_restore "/etc/nginx/conf.d/$domain.d/$app.conf"
-    ynh_systemctl --service=nginx --action=reload
-fi
+ynh_restore "/etc/nginx/conf.d/$domain.d/$app.conf"
+ynh_systemctl --service=nginx --action=reload
 ynh_restore "/etc/cron.d/$app"
 
 ynh_script_progression "Die Anruflage ist wiederhergestellt."

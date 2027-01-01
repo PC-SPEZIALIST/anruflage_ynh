@@ -6,7 +6,7 @@ declare(strict_types=1);
 //   pruefen FELD    gibt einen Fehlertext aus, wenn der Wert in der Umgebungsvariable FELD nicht passt
 //   setzen FELD     übernimmt den Wert aus der Umgebungsvariable FELD
 //   setzen datenbank   trägt den Ort der Datenbank ein, alles andere bleibt
-//   text ART        macht aus stdin ein YAML-Feld: ausgabe, feld, auswahl (erste Zeile ist der Wert) oder eine Hinweisfarbe
+//   text ART        macht aus stdin ein YAML-Feld: ausgabe, feld oder eine Hinweisfarbe
 // Ort und Gruppe der Datei kommen aus den Umgebungsvariablen geheim und app.
 
 // Feld => [Dienst, Name in lokal.php, geheim]
@@ -34,7 +34,6 @@ if ($befehl === 'text') {
     $yaml(match ($feld) {
         'ausgabe' => ['ask' => $sicher === '' ? '' : "```\n$sicher\n```"],
         'feld' => ['value' => $text],
-        'auswahl' => ['value' => strtok($text, "\n"), 'choices' => array_slice(explode("\n", $text), 1)],
         'success', 'info', 'warning', 'danger' => ['ask' => $sicher, 'style' => $feld],
         default => $fehler("Unbekannte Art: $feld"),
     });
