@@ -16,13 +16,13 @@ sed -i "s|git@github.com:PC-SPEZIALIST/Anruflage.git|$t/quelle|" "$t/paket/conf/
 echo "ssh-ed25519 OEFFENTLICH" > "$t/geheim/deploy_ed25519.pub"
 
 # Nachbau der Systembefehle. „haengt“ spielt einen Dienst, der nicht fertig wird, „laeuft“ zeigt ihn an.
-ln -s "$(command -v php)" "$t/bin/php8.4"
 printf '#!/bin/bash\nexit 0\n' > "$t/bin/chown"
 printf '#!/bin/bash\n[ -e "%s/laeuft" ]\n' "$t" > "$t/bin/systemctl"
 printf '#!/bin/bash\nshift 3\nexec "$@"\n' > "$t/bin/runuser"
 printf '#!/bin/bash\necho "$*" >> "%s/aufrufe"\n[ -e "%s/haengt" ] && exec touch "%s/laeuft"\nshift 3\nexec "$@"\n' "$t" "$t" "$t" > "$t/bin/systemd-run"
 printf '#!/bin/bash\nexit 0\n' > "$t/bin/sleep"
 chmod +x "$t"/bin/*
+ln -s "$(command -v php)" "$t/bin/php8.4"
 export PATH=$t/bin:$PATH
 
 fehler=0
