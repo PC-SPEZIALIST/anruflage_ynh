@@ -1,0 +1,41 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/main/schemas/manifest.v2.schema.json
+
+packaging_format = 2
+
+id = "anruflage"
+name = "Anruflage"
+description.en = "Internal measurement of missed calls for PC-SPEZIALIST Hannover"
+description.de = "Interne Messung verpasster Anrufe von PC-SPEZIALIST Hannover"
+
+# Version dieses Pakets. Welche Version der Anruflage läuft, steht in den Einstellungen der App.
+version = "0.1~ynh1"
+
+maintainers = []
+
+[upstream]
+license = "proprietary"
+
+[integration]
+yunohost = ">= 12.1.17"
+helpers_version = "2.1"
+architectures = "all"
+multi_instance = false
+ldap = "not_relevant"
+sso = "not_relevant"
+disk = "50M"
+ram.build = "50M"
+ram.runtime = "100M"
+
+# Keine Fragen: Es gibt noch keine Webseite, also auch keine Domain und keinen Zugriff von außen.
+[install]
+
+[resources]
+    [resources.system_user]
+
+    # Der Code gehört root. Die App kann ihn lesen, aber nicht verändern, andere Benutzer sehen nichts.
+    [resources.install_dir]
+    owner = "root:rwx"
+    group = "__APP__:rx"
+
+    [resources.apt]
+    packages = ["git", "openssh-client", "php8.4-cli", "php8.4-curl", "php8.4-mbstring"]

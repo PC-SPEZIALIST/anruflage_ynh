@@ -1,0 +1,17 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: php -l conf/konfig.php
+      - run: shellcheck --severity=warning --shell=bash --exclude=SC1091,SC1111,SC2154,SC2034 scripts/* conf/*.sh tests/*.sh
+      - run: tests/paket.sh

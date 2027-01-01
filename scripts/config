@@ -1,0 +1,115 @@
+#!/bin/bash
+
+source _common.sh
+source /usr/share/yunohost/helpers
+
+ynh_abort_if_errors
+
+# YunoHost schreibt jeden Befehl samt Werten in sein Protokoll. Hier laufen Schlüssel durch,
+# deshalb geht diese Mitschrift ins Leere.
+exec {mitschrift}> /dev/null
+BASH_XTRACEFD=$mitschrift
+
+conf=$YNH_APP_BASEDIR/conf
+messung=$install_dir/messung
+konfig() { "$php" "$conf/konfig.php" "$@"; }
+vorhanden() { [ -d "$install_dir/code" ]; }
+laeuft() { systemctl is-active --quiet "$dienst.service"; }
+
+# Lesen, Prüfen und Speichern übernimmt für alle Zugangsdaten konfig.php.
+for feld in placetel_token docbee_url docbee_token; do
+    eval "get__$feld() { konfig anzeigen $feld; }
+        validate__$feld() { konfig pruefen $feld; }
+        set__$feld() { konfig setzen $feld; }"
+done
+
+#=================================================
+# ANZEIGE
+#=================================================
+
+get__zustand() {
+    if vorhanden; then
+        echo "Es läuft $(git -C "$install_dir/code" describe --tags --always)." | konfig text success
+    else
+        echo "Der Code fehlt noch. Den Deploy Key kopieren, in GitHub eintragen, dann „Neueste Version holen“ anklicken." | konfig text warning
+    fi
+}
+get__deploy_schluessel() {
+    konfig text feld < "$geheim/deploy_ed25519.pub"
+    if vorhanden; then echo "visible: false"; fi
+}
+
+# Setzt art (Farbe) und satz. Nur Code 0 mit Ausgabe gilt als vollständig, alles Unbekannte als Abbruch.
+stand_lesen() {
+    local beginn code
+    beginn=$(cat "$messung/beginn" 2> /dev/null) || beginn=''
+    if laeuft; then
+        art=info satz="Die Messung läuft ($beginn). Es gibt noch kein Ergebnis. Bitte später „Ergebnis anzeigen“ anklicken."
+        return
+    fi
+    if [ -z "$beginn" ]; then
+        art=info satz="Es wurde noch nicht gemessen."
+        return
+    fi
+    code=$(cat "$messung/code" 2> /dev/null) || code=unbekannt
+    [ -s "$messung/ausgabe" ] || code="$code, ohne Ausgabe"
+    case $code in
+        0) art=success satz="Vollständig. Messung vom $beginn." ;;
+        1) art=danger satz="Fehler, es gibt keine Zahlen. Der Grund steht unten. Messung vom $beginn." ;;
+        2) art=warning satz="UNVOLLSTÄNDIG. Es fehlen Daten, die Zahlen unten sind nicht verlässlich. Messung vom $beginn." ;;
+        *) art=danger satz="Abgebrochen (Code $code), es gibt kein gültiges Ergebnis. Messung vom $beginn." ;;
+    esac
+}
+get__messung_stand() {
+    local art satz
+    stand_lesen
+    echo "$satz" | konfig text "$art"
+}
+get__messung_ausgabe() {
+    if [ -f "$messung/ausgabe" ] && ! laeuft; then konfig text ausgabe < "$messung/ausgabe"; else konfig text ausgabe < /dev/null; fi
+}
+
+#=================================================
+# KNÖPFE
+#=================================================
+
+run__aktualisieren() {
+    local ausgabe
+    if laeuft; then ynh_die "Gerade läuft eine Messung. Bitte danach noch einmal versuchen."; fi
+    ausgabe=$("$conf/version-holen.sh" "$app" "$install_dir" "$geheim" "$php" 2>&1) || ynh_die "$ausgabe"
+    ynh_print_info "$ausgabe"
+}
+
+run__starten() {
+    vorhanden || ynh_die "Der Code der Anruflage fehlt noch. Bitte zuerst „Neueste Version holen“ anklicken."
+    if laeuft; then ynh_die "Es läuft schon eine Messung."; fi
+    [[ ${wochen:-} =~ ^([1-9]|1[0-2])$ ]] || ynh_die "Der Zeitraum muss eine Zahl von 1 bis 12 sein."
+    ynh_app_setting_set --key=wochen --value="$wochen"
+    # Ein altes Ergebnis darf nie wie das neue aussehen.
+    rm -rf "$messung"
+    mkdir -m 700 "$messung"
+    echo "$(TZ=Europe/Berlin date '+%d.%m.%Y, %H:%M Uhr'), Zeitraum $wochen Wochen" > "$messung/beginn"
+    # Ein eigener Dienst, weil YunoHost während eines Knopfs alle anderen Aktionen sperrt.
+    systemd-run --quiet --collect --unit="$dienst" /bin/bash "$conf/messen.sh" "$app" "$install_dir" "$geheim" "$php" "$wochen"
+    # Kurze Läufe und fehlende Zugänge zeigen sich so sofort.
+    for _ in {1..10}; do
+        if ! laeuft; then break; fi
+        sleep 1
+    done
+    run__anzeigen
+}
+
+# YunoHost lädt die Seite nur neu, wenn der Knopf nicht abbricht. Deshalb hier Warnung statt Abbruch.
+run__anzeigen() {
+    local art satz
+    stand_lesen
+    case $art in
+        success | info) ynh_print_info "$satz" ;;
+        *)
+            ynh_print_warn "$(cat "$messung/ausgabe" 2> /dev/null)"
+            ynh_print_warn "$satz"
+            ;;
+    esac
+}
+
+ynh_app_config_run "$1"

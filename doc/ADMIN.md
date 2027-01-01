@@ -1,0 +1,1 @@
+Everything is in the configuration of the app, in German. Green means complete, yellow incomplete, red failed. Credentials and the deploy key are in `/etc/__APP__`. Backups contain them in clear text.
