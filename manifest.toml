@@ -8,7 +8,7 @@ description.en = "Internal list of missed calls for PC-SPEZIALIST Hannover"
 description.de = "Interne Liste verpasster Anrufe von PC-SPEZIALIST Hannover"
 
 # Version dieses Pakets. Welche Version der Anruflage läuft, steht in den Einstellungen der App.
-version = "0.2~ynh1"
+version = "0.3~ynh1"
 
 maintainers = []
 
@@ -26,9 +26,12 @@ disk = "50M"
 ram.build = "50M"
 ram.runtime = "100M"
 
-# Keine Fragen: Die Domain wird in den Einstellungen der App gewählt. So geht es auch bei Installationen,
-# die es schon ohne Domain gibt. YunoHost stellt Fragen nur bei der Installation.
+# Keine Frage nach der Zugriffsgruppe: Sie böte auch Besucher an.
 [install]
+    [install.domain]
+    type = "domain"
+    help.en = "A domain of its own without other apps. Access requires a YunoHost login."
+    help.de = "Eine eigene Domain ohne andere Apps. Zugriff gibt es nur nach Anmeldung bei YunoHost."
 
 [resources]
     [resources.system_user]
@@ -40,8 +43,9 @@ ram.runtime = "100M"
 
     [resources.data_dir]
 
-    # Die Adresse setzt scripts/config, sobald eine Domain gewählt ist. Besucher lassen sich nicht freigeben.
+    # Die Adresse ist immer die ganze Domain. Besucher lassen sich nicht freigeben.
     [resources.permissions]
+    main.url = "/"
     main.allowed = "all_users"
     main.auth_header = true
     main.show_tile = true

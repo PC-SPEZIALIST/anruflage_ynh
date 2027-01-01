@@ -27,10 +27,14 @@ rechte_setzen() {
     fi
 }
 
-# Für Installation und Aktualisierung. Der Abruf läuft auch ohne Domain, die Webseite erst mit.
+# Für Installation und Aktualisierung.
 webseite_einrichten() {
     datenbank=$data_dir/$app.sqlite "$php" "$YNH_APP_BASEDIR/conf/konfig.php" setzen datenbank
     ynh_config_add_phpfpm
     ynh_config_add --template="cron" --destination="/etc/cron.d/$app"
-    if [ -n "${domain:-}" ]; then ynh_config_add_nginx; fi
+    # Die App braucht nur den Benutzernamen. Ohne diese Einstellung reicht YunoHost auch das Passwort weiter.
+    # Sie muss gelten, bevor nginx die Seite öffnet.
+    ynh_app_setting_set --key=auth_header --value=basic-without-password
+    yunohost app ssowatconf
+    ynh_config_add_nginx
 }

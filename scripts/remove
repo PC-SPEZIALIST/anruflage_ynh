@@ -7,8 +7,8 @@ ynh_script_progression "Anruflage entfernen..."
 
 systemctl stop "$dienst.service" 2> /dev/null || true
 ynh_safe_rm "/etc/cron.d/$app"
-# Nach einer abgebrochenen Aktualisierung kann beides noch fehlen.
-if [ -n "${domain:-}" ]; then ynh_config_remove_nginx; fi
+ynh_config_remove_nginx
+# Nach einer abgebrochenen Installation kann die Datei noch fehlen.
 if [ -f "/etc/php/$php_version/fpm/pool.d/$app.conf" ]; then ynh_config_remove_phpfpm; fi
 ynh_safe_rm "$geheim"
 

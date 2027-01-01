@@ -1,0 +1,11 @@
+#!/bin/bash
+
+source _common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Domain wechseln..."
+
+# Die neue Domain bleibt gesperrt, bis YunoHost nach diesem Skript die Anmeldung für sie einträgt.
+ynh_config_change_url_nginx
+
+ynh_script_progression "Die Anruflage hat eine neue Domain."

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prüft scripts/config und conf/ mit nachgebildetem YunoHost und einem erfundenen App-Repo. Braucht kein YunoHost.
+# Prüft scripts/ und conf/ mit nachgebildetem YunoHost und einem erfundenen App-Repo. Braucht nginx, aber kein YunoHost.
 # Mit HELFER=/pfad/zu/helpers laufen statt des Nachbaus die echten Helfer von YunoHost.
 set -euo pipefail
 paket=$(cd "$(dirname "$0")/.." && pwd)
@@ -10,7 +10,7 @@ app=$(id -gn) install_dir=$t/app EINSTELLUNGEN=$t/einstellungen YNH_APP_BASEDIR=
 export app install_dir EINSTELLUNGEN YNH_APP_BASEDIR
 mkdir -p "$t/bin" "$t/geheim" "$t/app"
 cp -R "$paket" "$t/paket"
-sed -i "s|^source /usr/share/yunohost/helpers|source ${HELFER:-$paket/tests/helfer.sh}|" "$t/paket/scripts/config"
+sed -i "s|^source /usr/share/yunohost/helpers|source ${HELFER:-$paket/tests/helfer.sh}|" "$t"/paket/scripts/*
 sed -i "s|geheim=/etc/\$app|geheim=$t/geheim|" "$t/paket/scripts/_common.sh"
 sed -i "s|git@github.com:PC-SPEZIALIST/Anruflage.git|$t/quelle|" "$t/paket/conf/version-holen.sh"
 echo "ssh-ed25519 OEFFENTLICH" > "$t/geheim/deploy_ed25519.pub"
@@ -22,15 +22,7 @@ printf '#!/bin/bash\n[ -e "%s/laeuft" ]\n' "$t" > "$t/bin/systemctl"
 printf '#!/bin/bash\nshift 3\nexec "$@"\n' > "$t/bin/runuser"
 printf '#!/bin/bash\necho "$*" >> "%s/aufrufe"\n[ -e "%s/haengt" ] && exec touch "%s/laeuft"\nshift 3\nexec "$@"\n' "$t" "$t" "$t" > "$t/bin/systemd-run"
 printf '#!/bin/bash\nexit 0\n' > "$t/bin/sleep"
-cat > "$t/bin/yunohost" <<'SH'
-#!/bin/bash
-case "$1 $2 $3" in
-    "domain list "*) echo '{"domains": ["haupt.example.com", "anruflage.example.com", "neu.example.com"]}' ;;
-    "domain url-available haupt.example.com") echo false ;;
-    "domain url-available "*) echo true ;;
-    *) echo "yunohost $*" >> "$EINSTELLUNGEN" ;;
-esac
-SH
+printf '#!/bin/bash\necho "yunohost $*" >> "$EINSTELLUNGEN"\n' > "$t/bin/yunohost"
 chmod +x "$t"/bin/*
 ln -s "$(command -v php)" "$t/bin/php8.4"
 export PATH=$t/bin:$PATH
@@ -56,7 +48,7 @@ config() { # Aktion, danach Felder als NAME=WERT
     aus+=$(cat "$t/rueckgabe")
 }
 felder=$'zustand|alert|null\ndeploy_schluessel|text|null\nmessung_stand|alert|null\nmessung_ausgabe|markdown|null'
-felder+=$'\nplacetel_token|password|null\ndocbee_url|string|null\ndocbee_token|password|null\nadresse|select|null'
+felder+=$'\nplacetel_token|password|null\ndocbee_url|string|null\ndocbee_token|password|null'
 version() { # Tag, Code der Tests
     printf '<?php echo "Testausgabe\\n"; exit(%s);' "$2" > "$t/quelle/tests/run.php"
     git -C "$t/quelle" add -A
@@ -176,38 +168,78 @@ pruefe "Abbruch nach gutem Lauf: keine alten Zahlen" 0 "!Gesamt"
 aus=$(cat "$t/aufrufe") code=0
 pruefe "Kein Schlüssel in der Prozessliste" 0 "!ab+cd"
 
-# Webseite. Mit den echten Helfern entfällt das, sie schreiben nach /etc/nginx.
+# Webseite: nginx mit der echten conf/nginx.conf, als Anmeldung dient eine Kopfzeile.
+mkdir "$t/nginx"
+sed -e "s|__INSTALL_DIR__|$t/app|; s|__APP__|anruflage|g; s|unix:/var/run/php/.*;|unix:$t/nginx/php.sock;|" "$paket/conf/nginx.conf" > "$t/nginx/app.conf"
+touch "$t/nginx/fastcgi_params_with_auth"
+cat > "$t/nginx/nginx.conf" <<NGINX
+error_log $t/nginx/fehler;
+pid $t/nginx/pid;
+events {}
+http {
+    access_log off;
+    client_body_temp_path $t/nginx/a; proxy_temp_path $t/nginx/b; fastcgi_temp_path $t/nginx/c; uwsgi_temp_path $t/nginx/d; scgi_temp_path $t/nginx/e;
+    server {
+        listen unix:$t/nginx/web.sock;
+        # Prüft wie die Anmeldung von YunoHost in der Zugriffsphase.
+        auth_request /anmeldung;
+        location = /anmeldung { internal; auth_request off; if (\$http_angemeldet != ja) { return 401; } return 204; }
+        include $t/nginx/app.conf;
+    }
+}
+NGINX
+nginx -c "$t/nginx/nginx.conf"
+trap 'kill "$(cat "$t/nginx/pid")"; rm -rf "$t"' EXIT
+hole() { # Pfad, danach Optionen für curl
+    aus=$(curl -s -w ' [%{http_code}]' --unix-socket "$t/nginx/web.sock" "http://test$1" "${@:2}") code=0
+}
+hole /
+pruefe "Ohne Anmeldung auch kein Hinweis" 0 "[401]"
+pruefe "Ohne Anmeldung kein Inhalt" 0 "!Anruflage"
+for pfad in / /index.php; do
+    hole "$pfad" -H 'angemeldet: ja'
+    pruefe "Ohne Code: $pfad zeigt den Hinweis" 0 "Neueste Version holen"
+    pruefe "Ohne Code: $pfad ist kein Fehler" 0 "[200]"
+done
+hole /bin/abrufen.php -H 'angemeldet: ja'
+pruefe "Ohne Code: sonst nichts" 0 "[404]"
+aus=$(cat "$t/nginx/fehler")
+pruefe "Ohne Code: nichts im Fehlerprotokoll" 0 "!error"
+
+mkdir -p "$t/quelle/public/assets"
+echo '<?php // QUELLTEXT' > "$t/quelle/public/index.php"
+echo bild > "$t/quelle/public/assets/a.css"
+version v0.12.0 0
+(umask 0077 && config aktualisieren && pruefe "Version mit Webseite" 0 "v0.12.0 ist eingespielt" && [ "$fehler" = 0 ]) || fehler=$((fehler + 1))
+aus=$(cd "$t/app" && stat -c '%A %n' . code/public/assets code/public/assets/a.css) code=0
+pruefe "Webserver kommt durch den Ordner, ohne ihn zu lesen" 0 "drwxr-x--x ."
+pruefe "Webserver liest die Bilder" 0 "r-- code/public/assets/a.css"
+pruefe "Webserver öffnet den Bilderordner" 0 "r-x code/public/assets"
+hole / -H 'angemeldet: ja'
+# Hier läuft kein PHP, deshalb 502. Der Aufruf geht also an PHP und nicht an den Hinweis.
+pruefe "Mit Code: PHP übernimmt" 0 "[502]"
+pruefe "Mit Code: kein Quelltext" 0 "!QUELLTEXT"
+hole /assets/a.css -H 'angemeldet: ja'
+pruefe "Mit Code: Bilder" 0 "bild"
+hole /assets/a.css
+pruefe "Bilder nur nach Anmeldung" 0 "[401]"
+hole /gibtesnicht -H 'angemeldet: ja'
+pruefe "Mit Code: Unbekanntes ohne Hinweis" 0 "[404]"
+
+# Mit den echten Helfern entfällt das, sie schreiben nach /etc.
 if [ -z "${HELFER:-}" ]; then
-    : > "$EINSTELLUNGEN"
-    config show
-    pruefe "Domain: keine Vorauswahl" 0 $'value: "keine"\n  choices: ["keine","haupt.example.com","anruflage.example.com","neu.example.com"]'
-    config apply adresse=anruflage.example.com
-    pruefe "Domain ohne Webseite wird abgelehnt" 0 "UNGUELTIG adresse: Die Anruflage hat hier noch keine Webseite"
-    mkdir -p "$t/quelle/public/assets"
-    touch "$t/quelle/public/index.php" "$t/quelle/public/assets/a.css"
-    version v0.12.0 0
-    (umask 0077 && config aktualisieren && pruefe "Version mit Webseite" 0 "v0.12.0 ist eingespielt" && [ "$fehler" = 0 ]) || fehler=$((fehler + 1))
-    aus=$(cd "$t/app" && stat -c '%A %n' . code/public/assets code/public/assets/a.css) code=0
-    pruefe "Webserver kommt durch den Ordner, ohne ihn zu lesen" 0 "drwxr-x--x ."
-    pruefe "Webserver liest die Bilder" 0 "r-- code/public/assets/a.css"
-    pruefe "Webserver öffnet den Bilderordner" 0 "r-x code/public/assets"
-    config apply adresse=haupt.example.com
-    pruefe "Belegte Domain wird abgelehnt" 0 "UNGUELTIG adresse: Die Domain ist nicht frei"
-    config apply adresse=keine
-    config apply domain=anruflage.example.com adresse=anruflage.example.com
-    aus=$(cat "$EINSTELLUNGEN")
-    pruefe "Abgelehnt oder unverändert: Nichts passiert" 0 "!example.com"
-    config apply adresse=anruflage.example.com
-    aus=$(grep -v -- --key= "$EINSTELLUNGEN")
-    pruefe "Erst die Anmeldung, dann die Webseite" 0 $'berechtigung --permission=main --url=/ --auth_header=true\nyunohost user permission update '"$app"$' --show_tile True\nöffnen anruflage.example.com/'
-    aus=$(cat "$EINSTELLUNGEN")
-    pruefe "Kein Passwort an die App" 0 "--key=auth_header --value=basic-without-password"
-    : > "$EINSTELLUNGEN"
-    config apply domain=anruflage.example.com adresse=neu.example.com
-    aus=$(sed '1q' "$EINSTELLUNGEN")$'\n'$(tail -n 1 "$EINSTELLUNGEN")
-    pruefe "Wechsel: alte Domain zuerst zu, neue zuletzt auf" 0 $'schließen anruflage.example.com\nöffnen neu.example.com/'
-    config show domain=anruflage.example.com
-    pruefe "Mit Domain gibt es „keine“ nicht mehr" 0 '!"keine"'
+    printf '#!/bin/bash\necho "$*" >> "%s/besitzer"\n' "$t" > "$t/bin/chown"
+    for skript in install upgrade; do
+        : > "$EINSTELLUNGEN"
+        : > "$t/besitzer"
+        code=0
+        aus=$(cd "$t/paket/scripts" && data_dir=$t/daten bash -euo pipefail "./$skript" 2>&1) || code=$?
+        aus+=$(tail -n 3 "$EINSTELLUNGEN")
+        pruefe "$skript: erst die Anmeldung ohne Passwort, dann die Webseite" 0 $'--key=auth_header --value=basic-without-password\nyunohost app ssowatconf\nnginx öffnen'
+        [ "$skript" = install ] || continue
+        aus=$(cat "$t/besitzer")
+        pruefe "install: vorhandene Daten gehören dem neuen App-Benutzer" 0 "-R $app:$app $t/daten"
+    done
 fi
 geheim=$t/geheim datenbank=/daten/a.sqlite php "$t/paket/conf/konfig.php" setzen datenbank
 aus=$(lokal; php -r 'echo (require $argv[1])["datenbank"];' "$t/geheim/lokal.php") code=0
