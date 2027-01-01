@@ -1,0 +1,78 @@
+version = "1.0"
+
+[messen]
+name = "Messen"
+
+    [messen.version]
+    name = "Version"
+
+        [messen.version.zustand]
+        type = "alert"
+        ask = ""
+
+        [messen.version.deploy_schluessel]
+        ask = "Deploy Key"
+        help = "Einmal in GitHub eintragen: Repo Anruflage, Settings, Deploy keys, Add deploy key. Der Titel ist frei, „Allow write access“ bleibt aus."
+        type = "text"
+        optional = true
+
+        [messen.version.aktualisieren]
+        ask = "Neueste Version holen"
+        type = "button"
+        style = "info"
+
+    [messen.messung]
+    name = "Messung"
+
+        [messen.messung.messung_stand]
+        type = "alert"
+        ask = ""
+
+        [messen.messung.wochen]
+        ask = "Zeitraum in Wochen"
+        help = "1 bis 12, ganze Tage bis gestern."
+        type = "number"
+        default = 4
+        min = 1
+        max = 12
+
+        [messen.messung.starten]
+        ask = "Messen"
+        help = "Läuft im Hintergrund weiter, auch wenn diese Seite geschlossen wird. Das vorige Ergebnis wird ersetzt."
+        type = "button"
+        style = "success"
+
+        [messen.messung.anzeigen]
+        ask = "Ergebnis anzeigen"
+        type = "button"
+        style = "info"
+
+        [messen.messung.messung_ausgabe]
+        type = "markdown"
+        ask = ""
+
+[zugang]
+name = "Zugangsdaten"
+help = "Gespeicherte Schlüssel werden nicht mehr angezeigt. Ein leeres Feld lässt den vorhandenen Schlüssel stehen."
+
+    [zugang.placetel]
+    name = "Placetel"
+
+        [zugang.placetel.placetel_token]
+        ask = "API-Schlüssel eines Administrators"
+        type = "password"
+        optional = true
+
+    [zugang.docbee]
+    name = "DocBee"
+
+        [zugang.docbee.docbee_url]
+        ask = "Adresse"
+        type = "string"
+        example = "https://firma.docbee.com"
+        optional = true
+
+        [zugang.docbee.docbee_token]
+        ask = "Access Token eines Benutzers, der alle Kunden und Kontakte sehen darf"
+        type = "password"
+        optional = true

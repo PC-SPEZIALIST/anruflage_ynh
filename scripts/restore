@@ -1,0 +1,12 @@
+#!/bin/bash
+
+source ../settings/scripts/_common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Dateien wiederherstellen..."
+
+ynh_restore "$install_dir"
+ynh_restore "$geheim"
+rechte_setzen
+
+ynh_script_progression "Die Anruflage ist wiederhergestellt."

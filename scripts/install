@@ -1,0 +1,14 @@
+#!/bin/bash
+
+source _common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Deploy Key anlegen..."
+
+mkdir -p "$geheim"
+[ -f "$geheim/deploy_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -C "anruflage_ynh" -f "$geheim/deploy_ed25519"
+# Der öffentliche Teil steht im Hinweis nach der Installation.
+ynh_app_setting_set --key=deploy_schluessel --value="$(cat "$geheim/deploy_ed25519.pub")"
+rechte_setzen
+
+ynh_script_progression "Die Anruflage ist eingerichtet. Der Code folgt, sobald der Deploy Key in GitHub steht."

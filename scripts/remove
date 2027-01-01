@@ -1,0 +1,11 @@
+#!/bin/bash
+
+source _common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Anruflage entfernen..."
+
+systemctl stop "$dienst.service" 2> /dev/null || true
+ynh_safe_rm "$geheim"
+
+ynh_print_warn "Bitte auch den Deploy Key „anruflage_ynh“ in GitHub löschen."
