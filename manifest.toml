@@ -4,11 +4,11 @@ packaging_format = 2
 
 id = "anruflage"
 name = "Anruflage"
-description.en = "Internal measurement of missed calls for PC-SPEZIALIST Hannover"
-description.de = "Interne Messung verpasster Anrufe von PC-SPEZIALIST Hannover"
+description.en = "Internal list of missed calls for PC-SPEZIALIST Hannover"
+description.de = "Interne Liste verpasster Anrufe von PC-SPEZIALIST Hannover"
 
 # Version dieses Pakets. Welche Version der Anruflage läuft, steht in den Einstellungen der App.
-version = "0.1~ynh1"
+version = "0.2~ynh1"
 
 maintainers = []
 
@@ -21,12 +21,13 @@ helpers_version = "2.1"
 architectures = "all"
 multi_instance = false
 ldap = "not_relevant"
-sso = "not_relevant"
+sso = true
 disk = "50M"
 ram.build = "50M"
 ram.runtime = "100M"
 
-# Keine Fragen: Es gibt noch keine Webseite, also auch keine Domain und keinen Zugriff von außen.
+# Keine Fragen: Die Domain wird in den Einstellungen der App gewählt. So geht es auch bei Installationen,
+# die es schon ohne Domain gibt. YunoHost stellt Fragen nur bei der Installation.
 [install]
 
 [resources]
@@ -37,5 +38,14 @@ ram.runtime = "100M"
     owner = "root:rwx"
     group = "__APP__:rx"
 
+    [resources.data_dir]
+
+    # Die Adresse setzt scripts/config, sobald eine Domain gewählt ist. Besucher lassen sich nicht freigeben.
+    [resources.permissions]
+    main.allowed = "all_users"
+    main.auth_header = true
+    main.show_tile = true
+    main.protected = true
+
     [resources.apt]
-    packages = ["git", "openssh-client", "php8.4-cli", "php8.4-curl", "php8.4-mbstring"]
+    packages = ["git", "openssh-client", "php8.4-cli", "php8.4-fpm", "php8.4-curl", "php8.4-mbstring", "php8.4-sqlite3"]

@@ -4,10 +4,14 @@
 export geheim=/etc/$app app
 php=php8.4
 dienst=$app-messen
+# Die Webseite nimmt nur kurze Formulare an.
+php_upload_max_filesize=1M
 
 rechte_setzen() {
     chown "root:$app" "$install_dir" "$geheim"
-    chmod 750 "$install_dir" "$geheim"
+    # Der Webserver muss bis zu den Bildern der Webseite kommen, lesen darf er sonst nichts.
+    chmod 751 "$install_dir"
+    chmod 750 "$geheim"
     chown root:root "$geheim"/deploy_ed25519*
     chmod 600 "$geheim/deploy_ed25519"
     if [ -f "$geheim/lokal.php" ]; then
@@ -17,4 +21,16 @@ rechte_setzen() {
     if [ -d "$install_dir/code" ]; then
         chown -R "root:$app" "$install_dir/code"
     fi
+    if [ -d "$install_dir/code/public/assets" ]; then
+        chmod o+x "$install_dir/code" "$install_dir/code/public"
+        chmod -R o=rX "$install_dir/code/public/assets"
+    fi
+}
+
+# Für Installation und Aktualisierung. Der Abruf läuft auch ohne Domain, die Webseite erst mit.
+webseite_einrichten() {
+    datenbank=$data_dir/$app.sqlite "$php" "$YNH_APP_BASEDIR/conf/konfig.php" setzen datenbank
+    ynh_config_add_phpfpm
+    ynh_config_add --template="cron" --destination="/etc/cron.d/$app"
+    if [ -n "${domain:-}" ]; then ynh_config_add_nginx; fi
 }

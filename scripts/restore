@@ -9,4 +9,18 @@ ynh_restore "$install_dir"
 ynh_restore "$geheim"
 rechte_setzen
 
+if [ -f ./datenbank.sqlite ]; then
+    ynh_safe_rm "$data_dir/$app.sqlite-wal"
+    ynh_safe_rm "$data_dir/$app.sqlite-shm"
+    install -o "$app" -g "$app" -m 600 ./datenbank.sqlite "$data_dir/$app.sqlite"
+fi
+
+ynh_restore "/etc/php/$php_version/fpm/pool.d/$app.conf"
+ynh_systemctl --service="php$php_version-fpm" --action=reload
+if [ -n "${domain:-}" ]; then
+    ynh_restore "/etc/nginx/conf.d/$domain.d/$app.conf"
+    ynh_systemctl --service=nginx --action=reload
+fi
+ynh_restore "/etc/cron.d/$app"
+
 ynh_script_progression "Die Anruflage ist wiederhergestellt."

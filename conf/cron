@@ -1,0 +1,6 @@
+# Solange der Code fehlt oder noch keinen Abruf kennt, bleibt alles still. Fehler stehen im Journal: journalctl -t __APP__
+PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ANRUFLAGE_CONFIG=/etc/__APP__/lokal.php
+*/5 * * * * __APP__ [ ! -f __INSTALL_DIR__/code/bin/abrufen.php ] || php__PHP_VERSION__ __INSTALL_DIR__/code/bin/abrufen.php anrufe 2>&1 >/dev/null | logger -t __APP__
+# Läuft von selbst nur einmal am Tag, hier wird nur nachgesehen, ob es so weit ist.
+3-59/15 * * * * __APP__ [ ! -f __INSTALL_DIR__/code/bin/abrufen.php ] || php__PHP_VERSION__ __INSTALL_DIR__/code/bin/abrufen.php verzeichnis 2>&1 >/dev/null | logger -t __APP__

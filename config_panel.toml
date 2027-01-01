@@ -76,3 +76,16 @@ help = "Gespeicherte Schlüssel werden nicht mehr angezeigt. Ein leeres Feld lä
         ask = "Access Token eines Benutzers, der alle Kunden und Kontakte sehen darf"
         type = "password"
         optional = true
+
+[webseite]
+name = "Webseite"
+
+    [webseite.zugriff]
+    name = "Adresse"
+
+        [webseite.zugriff.adresse]
+        ask = "Domain"
+        help = "Eine eigene Domain ohne andere Apps, vorher in YunoHost unter Domains anlegen. Zugriff gibt es nur nach Anmeldung, anfangs für alle YunoHost-Benutzer. Einschränken lässt er sich unter Benutzer, Gruppen und Berechtigungen."
+        type = "select"
+        choices = ["keine"]
+        default = "keine"
