@@ -15,12 +15,12 @@ sed -i "s|geheim=/etc/\$app|geheim=$t/geheim|" "$t/paket/scripts/_common.sh"
 sed -i "s|git@github.com:PC-SPEZIALIST/Anruflage.git|$t/quelle|" "$t/paket/conf/version-holen.sh"
 echo "ssh-ed25519 OEFFENTLICH" > "$t/geheim/deploy_ed25519.pub"
 
-# Nachbau der Systembefehle. „laeuft“ spielt einen Dienst, der nicht fertig wird.
+# Nachbau der Systembefehle. „haengt“ spielt einen Dienst, der nicht fertig wird, „laeuft“ zeigt ihn an.
 ln -s "$(command -v php)" "$t/bin/php8.4"
 printf '#!/bin/bash\nexit 0\n' > "$t/bin/chown"
 printf '#!/bin/bash\n[ -e "%s/laeuft" ]\n' "$t" > "$t/bin/systemctl"
 printf '#!/bin/bash\nshift 3\nexec "$@"\n' > "$t/bin/runuser"
-printf '#!/bin/bash\necho "$*" >> "%s/aufrufe"\n[ -e "%s/laeuft" ] && exit 0\nshift 3\nexec "$@"\n' "$t" "$t" > "$t/bin/systemd-run"
+printf '#!/bin/bash\necho "$*" >> "%s/aufrufe"\n[ -e "%s/haengt" ] && exec touch "%s/laeuft"\nshift 3\nexec "$@"\n' "$t" "$t" "$t" > "$t/bin/systemd-run"
 printf '#!/bin/bash\nexit 0\n' > "$t/bin/sleep"
 chmod +x "$t"/bin/*
 export PATH=$t/bin:$PATH
@@ -152,7 +152,7 @@ pruefe "Code 0 ohne Ausgabe ist kein Erfolg" 0 "ohne Ausgabe"
 
 echo 0 > "$t/spiel"
 config starten wochen=4
-touch "$t/laeuft"
+touch "$t/haengt"
 config starten wochen=4
 pruefe "Läuft nach gutem Lauf: noch kein Ergebnis" 0 "Es gibt noch kein Ergebnis"
 config starten wochen=4
@@ -161,7 +161,8 @@ config aktualisieren
 pruefe "Kein Update während der Messung" 1 "läuft eine Messung"
 rm "$t/laeuft"
 config show
-pruefe "Abbruch nach gutem Lauf: altes Ergebnis ist weg" 0 "Abgebrochen"
+pruefe "Abbruch nach gutem Lauf: kein Erfolg" 0 "Abgebrochen (Code unbekannt, ohne Ausgabe)"
+pruefe "Abbruch nach gutem Lauf: keine alten Zahlen" 0 "!Gesamt"
 aus=$(cat "$t/aufrufe") code=0
 pruefe "Kein Schlüssel in der Prozessliste" 0 "!ab+cd"
 
