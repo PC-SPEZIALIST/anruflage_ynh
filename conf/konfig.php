@@ -5,7 +5,8 @@ declare(strict_types=1);
 //   anzeigen FELD   YAML für das Eingabefeld. Gespeicherte Schlüssel gehen nie zurück an den Browser.
 //   pruefen FELD    gibt einen Fehlertext aus, wenn der Wert in der Umgebungsvariable FELD nicht passt
 //   setzen FELD     übernimmt den Wert aus der Umgebungsvariable FELD
-//   text ART        macht aus stdin ein YAML-Feld: ausgabe, feld oder eine Hinweisfarbe
+//   setzen datenbank   trägt den Ort der Datenbank ein, alles andere bleibt
+//   text ART        macht aus stdin ein YAML-Feld: ausgabe, feld, auswahl (erste Zeile ist der Wert) oder eine Hinweisfarbe
 // Ort und Gruppe der Datei kommen aus den Umgebungsvariablen geheim und app.
 
 // Feld => [Dienst, Name in lokal.php, geheim]
@@ -33,16 +34,30 @@ if ($befehl === 'text') {
     $yaml(match ($feld) {
         'ausgabe' => ['ask' => $sicher === '' ? '' : "```\n$sicher\n```"],
         'feld' => ['value' => $text],
+        'auswahl' => ['value' => strtok($text, "\n"), 'choices' => array_slice(explode("\n", $text), 1)],
         'success', 'info', 'warning', 'danger' => ['ask' => $sicher, 'style' => $feld],
         default => $fehler("Unbekannte Art: $feld"),
     });
     exit(0);
 }
 
-isset(FELDER[$feld]) || $fehler("Unbekanntes Feld: $feld");
-[$dienst, $name, $geheim] = FELDER[$feld];
 $datei = getenv('geheim') . '/lokal.php';
 $lokal = is_file($datei) ? require $datei : ['zugang' => []];
+$speichern = static function (array $lokal) use ($datei, $fehler): never {
+    $inhalt = "<?php\n// Geschrieben von der YunoHost-App. Bitte nur in der YunoHost-Verwaltung ändern.\nreturn " . var_export($lokal, true) . ";\n";
+    // Erst daneben schreiben, dann umbenennen: Die App sieht nie eine halbe Datei.
+    umask(0077);
+    $neu = "$datei.neu";
+    file_put_contents($neu, $inhalt) === strlen($inhalt) && chgrp($neu, (string) getenv('app')) && chmod($neu, 0640) && rename($neu, $datei)
+        || $fehler('Die Einstellungen lassen sich nicht speichern.');
+    exit(0);
+};
+if ($befehl === 'setzen' && $feld === 'datenbank') {
+    $speichern(['datenbank' => getenv('datenbank') ?: $fehler('Der Ort der Datenbank fehlt.')] + $lokal);
+}
+
+isset(FELDER[$feld]) || $fehler("Unbekanntes Feld: $feld");
+[$dienst, $name, $geheim] = FELDER[$feld];
 $alt = $lokal['zugang'][$dienst][$name] ?? '';
 if ($befehl === 'anzeigen') {
     $yaml($geheim
@@ -70,9 +85,4 @@ if ($geheim && $wert === '') {
     exit(0);
 }
 $lokal['zugang'][$dienst][$name] = $wert;
-$inhalt = "<?php\n// Geschrieben von der YunoHost-App. Bitte nur in der YunoHost-Verwaltung ändern.\nreturn " . var_export($lokal, true) . ";\n";
-// Erst daneben schreiben, dann umbenennen: Die App sieht nie eine halbe Datei.
-umask(0077);
-$neu = "$datei.neu";
-file_put_contents($neu, $inhalt) === strlen($inhalt) && chgrp($neu, (string) getenv('app')) && chmod($neu, 0640) && rename($neu, $datei)
-    || $fehler('Die Zugangsdaten lassen sich nicht speichern.');
+$speichern($lokal);

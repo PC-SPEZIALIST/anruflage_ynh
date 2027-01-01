@@ -1,3 +1,9 @@
+### Webseite
+
+- Die Domain wird in den Einstellungen unter „Webseite“ gewählt und lässt sich dort wechseln. Sie muss vorher in YunoHost angelegt sein und darf keine andere App haben.
+- Zugriff gibt es nur nach Anmeldung, anfangs für alle YunoHost-Benutzer. Einschränken: **Benutzer, Gruppen und Berechtigungen**. Besucher lassen sich nicht freigeben.
+- Der Server holt alle fünf Minuten neue Anrufe, auch ohne Domain. Fehler stehen auf der Webseite und im Journal: `journalctl -t __APP__`
+
 ### Messen
 
 - Die Messung läuft im Hintergrund, höchstens zwei Stunden. „Ergebnis anzeigen“ lädt den Stand neu.
@@ -12,11 +18,13 @@
 ### Wo was liegt
 
 - Code: `__INSTALL_DIR__/code`, letztes Ergebnis: `__INSTALL_DIR__/messung`
-- Zugangsdaten und Deploy Key: `/etc/__APP__`. Die Sicherung von YunoHost enthält beides **im Klartext**.
+- Zugangsdaten und Deploy Key: `/etc/__APP__`
+- Datenbank mit Anrufen und Notizen: `__DATA_DIR__/__APP__.sqlite`. Beim Entfernen der App bleibt sie liegen, außer das Löschen der Daten wird mit ausgewählt.
+- Die Sicherung von YunoHost enthält Schlüssel, Anrufe und Notizen **im Klartext**. Vor dem Wiederherstellen auf einem neuen Server dort zuerst die Domain anlegen.
 
 ### Updates
 
 - **Anruflage:** über „Neueste Version holen“. Eine neue Version ersetzt die alte erst, wenn ihre Tests auf dem Server bestehen.
-- **Dieses Paket:** `yunohost app upgrade __APP__ -u https://github.com/PC-SPEZIALIST/anruflage_ynh`
+- **Dieses Paket:** `yunohost app upgrade __APP__ -u https://github.com/PC-SPEZIALIST/anruflage_ynh`. In der Verwaltung geht das nicht, weil die App nicht im Katalog von YunoHost steht.
 
 Beim Entfernen der App den Deploy Key auch in GitHub löschen.

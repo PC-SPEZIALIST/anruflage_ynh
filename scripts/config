@@ -70,6 +70,40 @@ get__messung_ausgabe() {
 }
 
 #=================================================
+# WEBSEITE
+#=================================================
+
+get__adresse() {
+    local domains
+    domains=$(yunohost domain list --output-as json | jq -r '.domains[]')
+    # Ohne Vorauswahl einer Domain, sonst ginge die Webseite beim Speichern ungewollt online.
+    if [ -z "${domain:-}" ]; then domains=$'keine\n'$domains; fi
+    konfig text auswahl <<< "${domain:-keine}"$'\n'"$domains"
+}
+# YunoHost reicht auch unveränderte Werte weiter.
+validate__adresse() {
+    if [ "$adresse" = "${domain:-keine}" ]; then return; fi
+    if [ ! -f "$install_dir/code/public/index.php" ]; then
+        echo "Die Anruflage hat hier noch keine Webseite. Bitte zuerst unter Messen „Neueste Version holen“ anklicken."
+    elif [ "$(yunohost domain url-available "$adresse" / --output-as json 2> /dev/null)" != true ]; then
+        echo "Die Domain ist nicht frei. Die Anruflage braucht eine eigene Domain ohne andere Apps."
+    fi
+}
+set__adresse() {
+    if [ "$adresse" = "${domain:-keine}" ]; then return; fi
+    # Die alte Adresse zuerst schließen und die neue zuletzt öffnen: So ist die Seite nie ohne Anmeldung erreichbar.
+    if [ -n "${domain:-}" ]; then ynh_config_remove_nginx; fi
+    domain=$adresse path=/
+    ynh_app_setting_set --key=domain --value="$domain"
+    ynh_app_setting_set --key=path --value="$path"
+    # Die App braucht nur den Benutzernamen. Ohne diese Zeile reicht YunoHost auch das Passwort weiter.
+    ynh_app_setting_set --key=auth_header --value=basic-without-password
+    ynh_permission_url --permission=main --url=/ --auth_header=true
+    yunohost user permission update "$app" --show_tile True
+    ynh_config_add_nginx
+}
+
+#=================================================
 # KNÖPFE
 #=================================================
 
@@ -77,6 +111,7 @@ run__aktualisieren() {
     local ausgabe
     if laeuft; then ynh_die "Gerade läuft eine Messung. Bitte danach noch einmal versuchen."; fi
     ausgabe=$("$conf/version-holen.sh" "$app" "$install_dir" "$geheim" "$php" 2>&1) || ynh_die "$ausgabe"
+    rechte_setzen
     ynh_print_info "$ausgabe"
 }
 

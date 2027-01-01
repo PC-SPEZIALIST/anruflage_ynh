@@ -6,5 +6,6 @@ source /usr/share/yunohost/helpers
 ynh_script_progression "Paket aktualisieren..."
 
 rechte_setzen
+webseite_einrichten
 
-ynh_script_progression "Das Paket ist aktuell. Den Code der Anruflage holt der Knopf „Neueste Version holen“."
+ynh_script_progression "Das Paket ist aktuell. Den Code holt „Neueste Version holen“ in den Einstellungen der App, dort wird auch die Domain gewählt."
