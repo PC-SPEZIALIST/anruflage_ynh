@@ -11,7 +11,7 @@ mkdir -p "$geheim"
 ynh_app_setting_set --key=deploy_schluessel --value="$(cat "$geheim/deploy_ed25519.pub")"
 rechte_setzen
 # Nach einer früheren Installation kann hier noch die Datenbank liegen. Der App-Benutzer hat jetzt vielleicht eine andere ID.
-chown -R "$app:$app" "$data_dir"
+chown -R "$app:$app" "$data_dir/"
 webseite_einrichten
 
 ynh_script_progression "Die Anruflage ist eingerichtet. Der Code folgt, sobald der Deploy Key in GitHub steht."

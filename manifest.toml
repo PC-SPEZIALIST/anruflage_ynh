@@ -8,7 +8,7 @@ description.en = "Internal list of missed calls for PC-SPEZIALIST Hannover"
 description.de = "Interne Liste verpasster Anrufe von PC-SPEZIALIST Hannover"
 
 # Version dieses Pakets. Welche Version der Anruflage läuft, steht in den Einstellungen der App.
-version = "0.3~ynh1"
+version = "0.4~ynh1"
 
 maintainers = []
 

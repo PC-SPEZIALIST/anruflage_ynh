@@ -19,6 +19,8 @@ Bis Schritt 3 zeigt die Domain nach der Anmeldung nur einen Hinweis. Alles Weite
 
 Anrufe und Notizen bleiben erhalten, wenn beim Löschen das Häkchen für das Datenverzeichnis **nicht** gesetzt wird. Die neue Installation übernimmt sie. Zugangsdaten, Deploy Key, die letzte Messung und Einschränkungen beim Zugriff gehen verloren. Zugriff haben danach wieder alle YunoHost-Benutzer.
 
+Zwischen Löschen und neuer Einrichtung läuft die Löschfrist nicht. Soll die App dauerhaft weg, das Häkchen setzen, sonst bleiben Anrufe und Notizen auf dem Server.
+
 1. Die Zugangsdaten für Placetel und DocBee bereitlegen, die App zeigt gespeicherte Schlüssel nicht an.
 2. Unter **Datensicherung** die Anruflage sichern.
 3. In der App ganz unten **Deinstallieren** wählen, das Häkchen nicht setzen.
