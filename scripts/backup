@@ -17,5 +17,8 @@ if [ -f "$data_dir/$app.sqlite" ]; then
     ynh_safe_rm "$data_dir/sicherung.sqlite"
     ynh_exec_as_app "$php" -r 'umask(0077); $db = new PDO("sqlite:" . $argv[1]); $db->exec("PRAGMA busy_timeout = 10000"); $db->prepare("VACUUM INTO ?")->execute([$argv[2]]);' \
         "$data_dir/$app.sqlite" "$data_dir/sicherung.sqlite"
-    mv "$data_dir/sicherung.sqlite" ./datenbank.sqlite
+    # Der Ordner gehört der App, deshalb liest auch sie. Scheitert das, scheitert die Sicherung.
+    (umask 0077 && ynh_exec_as_app cat "$data_dir/sicherung.sqlite" > ./datenbank.sqlite)
+    [ -s ./datenbank.sqlite ] || ynh_die "Der Abzug der Datenbank ist leer."
+    ynh_safe_rm "$data_dir/sicherung.sqlite"
 fi

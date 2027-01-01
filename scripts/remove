@@ -11,5 +11,11 @@ ynh_config_remove_nginx
 # Nach einer abgebrochenen Installation kann die Datei noch fehlen.
 if [ -f "/etc/php/$php_version/fpm/pool.d/$app.conf" ]; then ynh_config_remove_phpfpm; fi
 ynh_safe_rm "$geheim"
+# Bleiben die Daten liegen, kommt nur noch root an sie heran. Den App-Benutzer gibt es gleich nicht mehr.
+# Nur der Ordner: Installation und Wiederherstellung geben ihn zurück, auch die aus älteren Sicherungen.
+if [ -d "${data_dir:-}" ]; then
+    chown root:root "$data_dir"
+    chmod 700 "$data_dir"
+fi
 
 ynh_print_warn "Bitte auch den Deploy Key „anruflage_ynh“ in GitHub löschen."

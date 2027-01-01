@@ -3,6 +3,8 @@
 source ../settings/scripts/_common.sh
 source /usr/share/yunohost/helpers
 
+if [ -L ./datenbank.sqlite ]; then ynh_die "Die Datenbank in der Sicherung ist keine gewöhnliche Datei."; fi
+
 ynh_script_progression "Dateien wiederherstellen..."
 
 ynh_restore "$install_dir"
@@ -12,8 +14,11 @@ rechte_setzen
 if [ -f ./datenbank.sqlite ]; then
     ynh_safe_rm "$data_dir/$app.sqlite-wal"
     ynh_safe_rm "$data_dir/$app.sqlite-shm"
+    ynh_safe_rm "$data_dir/$app.sqlite-journal"
     install -o "$app" -g "$app" -m 600 ./datenbank.sqlite "$data_dir/$app.sqlite"
 fi
+# Hier kann noch etwas von einer früheren Installation liegen. Der App-Benutzer hat jetzt vielleicht eine andere ID.
+chown -R "$app:$app" "$data_dir/"
 
 ynh_restore "/etc/php/$php_version/fpm/pool.d/$app.conf"
 ynh_systemctl --service="php$php_version-fpm" --action=reload

@@ -226,6 +226,23 @@ pruefe "Bilder nur nach Anmeldung" 0 "[401]"
 hole /gibtesnicht -H 'angemeldet: ja'
 pruefe "Mit Code: Unbekanntes ohne Hinweis" 0 "[404]"
 
+mkdir -m 700 "$t/fremd"
+(umask 0077 && echo privat > "$t/fremd/datei")
+mv "$t/quelle/public/assets" "$t/quelle/public/bilder"
+ln -s "$t/fremd" "$t/quelle/public/assets"
+version v0.13.0 0
+config aktualisieren
+pruefe "Symbolischer Link im Code: abgelehnt" 1 "v0.13.0 enthält symbolische Links"
+aus=$(stat -c %a "$t/fremd" "$t/fremd/datei") code=0
+pruefe "Symbolischer Link im Code: fremde Rechte bleiben" 0 $'700\n600'
+config show
+pruefe "Symbolischer Link im Code: bisheriger Stand bleibt" 0 "Es läuft v0.12.0"
+printf '#!/bin/bash\nexit 1\n' > "$t/bin/find"
+chmod +x "$t/bin/find"
+config aktualisieren
+pruefe "Prüfung auf Links scheitert: nichts eingespielt" 1 "!ist eingespielt"
+rm "$t/bin/find"
+
 # Mit den echten Helfern entfällt das, sie schreiben nach /etc.
 if [ -z "${HELFER:-}" ]; then
     printf '#!/bin/bash\necho "$*" >> "%s/besitzer"\n' "$t" > "$t/bin/chown"
@@ -238,8 +255,64 @@ if [ -z "${HELFER:-}" ]; then
         pruefe "$skript: erst die Anmeldung ohne Passwort, dann die Webseite" 0 $'--key=auth_header --value=basic-without-password\nyunohost app ssowatconf\nnginx öffnen'
         [ "$skript" = install ] || continue
         aus=$(cat "$t/besitzer")
-        pruefe "install: vorhandene Daten gehören dem neuen App-Benutzer" 0 "-R $app:$app $t/daten"
+        pruefe "install: vorhandene Daten gehören dem neuen App-Benutzer" 0 "-R $app:$app $t/daten/"
     done
+
+    # Sichern, entfernen, wiederherstellen. Die Skripte laufen wie bei YunoHost im Ordner der Sicherung.
+    mkdir -p "$t/sicherung/backup" "$t/daten"
+    ln -s "$t/paket" "$t/sicherung/settings"
+    cp -a "$t/geheim" "$t/sicherung/geheim"
+    db=$t/daten/$app.sqlite
+    sql() { php -r 'foreach ((new PDO("sqlite:$argv[1]"))->query($argv[2]) as $z) echo $z[0];' "$1" "$2"; }
+    skript() { # Name, danach Variablen als NAME=WERT
+        code=0
+        aus=$(cd "$t/sicherung/backup" && env data_dir="$t/daten" domain=test php_version=8.4 "${@:2}" bash -euo pipefail "../settings/scripts/$1" 2>&1) || code=$?
+    }
+    sql "$db" "CREATE TABLE a (b)"
+    sql "$db" "INSERT INTO a VALUES ('gesichert')"
+    skript backup
+    pruefe "backup: klappt" 0 ""
+    aus=$(sql "$t/sicherung/backup/datenbank.sqlite" "SELECT b FROM a"; stat -c ' %a' "$t/sicherung/backup/datenbank.sqlite"; ls "$t/daten")
+    pruefe "backup: vollständig und nur für root" 0 "gesichert 600"
+    pruefe "backup: kein Abzug bleibt liegen" 0 "!sicherung.sqlite"
+
+    cp "$t/sicherung/backup/datenbank.sqlite" "$t/gut"
+    (umask 0777 && echo privat > "$t/gesperrt")
+    : > "$t/leer"
+    rm "$t/sicherung/backup/datenbank.sqlite"
+    skript backup ERSATZ="$t/gesperrt"
+    pruefe "backup: nicht lesbar, also keine Sicherung" 1 ""
+    aus=$(stat -c %F "$t/sicherung/backup/datenbank.sqlite") code=0
+    pruefe "backup: nie ein Link" 0 "!link"
+    skript backup ERSATZ="$t/leer"
+    pruefe "backup: leer ist kein Erfolg" 1 "ist leer"
+
+    : > "$t/besitzer"
+    chmod 750 "$t/daten"
+    code=0
+    aus=$(cd "$t/paket/scripts" && data_dir=$t/daten php_version=8.4 bash ./remove 2>&1) || code=$?
+    aus=$(cat "$t/besitzer"; stat -c %a "$t/daten"; ls "$t/daten")
+    pruefe "remove: Datenordner gehört root und ist gesperrt" 0 "root:root $t/daten"$'\n700\n'
+    pruefe "remove: Daten bleiben" 0 "$app.sqlite"
+    aus=$(cd "$t/paket/scripts" && php_version=8.4 bash ./remove 2>&1) || code=$?
+    pruefe "remove: ohne Datenordner kein Fehler" 0 "!chown"
+
+    rm "$t/sicherung/backup/datenbank.sqlite"
+    ln -s "$t/gut" "$t/sicherung/backup/datenbank.sqlite"
+    skript restore
+    pruefe "restore: Link statt Datenbank abgelehnt" 1 "keine gewöhnliche Datei"
+    rm "$t/sicherung/backup/datenbank.sqlite"
+    cp "$t/gut" "$t/sicherung/backup/datenbank.sqlite"
+    sql "$db" "UPDATE a SET b = 'neuer'"
+    touch "$db-wal" "$db-shm" "$db-journal"
+    cp -a "$t/sicherung/geheim" "$t/geheim"
+    : > "$t/besitzer"
+    skript restore
+    pruefe "restore: klappt" 0 ""
+    aus=$(ls "$t/daten"; sql "$db" "SELECT b FROM a"; cat "$t/besitzer")
+    pruefe "restore: Stand der Sicherung" 0 "gesichert"
+    for rest in wal shm journal; do pruefe "restore: kein altes -$rest" 0 "!sqlite-$rest"; done
+    pruefe "restore: alles im Datenordner gehört dem App-Benutzer" 0 "-R $app:$app $t/daten/"
 fi
 geheim=$t/geheim datenbank=/daten/a.sqlite php "$t/paket/conf/konfig.php" setzen datenbank
 aus=$(lokal; php -r 'echo (require $argv[1])["datenbank"];' "$t/geheim/lokal.php") code=0

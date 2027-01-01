@@ -20,7 +20,7 @@
 
 - Code: `__INSTALL_DIR__/code`, letztes Ergebnis: `__INSTALL_DIR__/messung`
 - Zugangsdaten und Deploy Key: `/etc/__APP__`
-- Datenbank mit Anrufen und Notizen: `__DATA_DIR__/__APP__.sqlite`. Beim Entfernen der App bleibt sie liegen, außer das Löschen der Daten wird mit ausgewählt. Eine neue Installation übernimmt sie.
+- Datenbank mit Anrufen und Notizen: `__DATA_DIR__/__APP__.sqlite`. Beim Entfernen der App bleibt sie liegen, außer das Löschen der Daten wird mit ausgewählt. Dann kommt nur noch root an sie heran, eine neue Installation übernimmt sie. **Die Löschfrist läuft nach dem Entfernen nicht mehr:** Alles bleibt gespeichert, bis die App wieder eingerichtet ist und Anrufe abruft oder jemand `__DATA_DIR__` als root löscht.
 - Die Sicherung von YunoHost enthält Schlüssel, Anrufe und Notizen **im Klartext**. Vor dem Wiederherstellen auf einem neuen Server dort zuerst die Domain anlegen.
 
 ### Updates

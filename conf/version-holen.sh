@@ -21,6 +21,9 @@ ausgabe=$(timeout 300 git clone --quiet --no-checkout "$quelle" "$neu" 2>&1) \
 version=$(git -C "$neu" tag --list 'v*' --merged origin/main --sort=-version:refname | sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p' | sed -n '1p')
 [ -n "$version" ] || fehler "Auf main gibt es noch keine Version. Bitte in GitHub zuerst ein Release wie v0.1.0 anlegen."
 git -C "$neu" checkout --quiet --detach "$version"
+# Root vergibt gleich und später Rechte im Code, die dürfen nur für Dateien aus dem Repo gelten.
+links=$(find "$neu" -type l)
+[ -z "$links" ] || fehler "$version enthält symbolische Links und wird nicht eingespielt. Der bisherige Stand bleibt."
 chown -R "root:$app" "$neu"
 chmod -R u=rwX,g=rX,o= "$neu"
 
